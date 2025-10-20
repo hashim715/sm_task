@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Satellite Simulation UI</title>
+    <style>
+      body {
+        font-family: Arial, sans-serif;
+        padding: 20px;
+        background-color: #f4f7f9;
+      }
+      .container {
+        max-width: 800px;
+        margin: 0 auto;
+        background-color: #fff;
+        padding: 25px;
+        border-radius: 8px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+      }
+      h1 {
+        color: #2c3e50;
+        border-bottom: 2px solid #3498db;
+        padding-bottom: 10px;
+      }
+      label {
+        display: block;
+        margin-top: 15px;
+        font-weight: bold;
+        color: #34495e;
+      }
+      input[type="number"] {
+        width: 100%;
+        padding: 10px;
+        margin-top: 5px;
+        border: 1px solid #ccc;
+        border-radius: 4px;
+        box-sizing: border-box;
+      }
+      button {
+        background-color: #3498db;
+        color: white;
+        padding: 12px 20px;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        margin-top: 20px;
+        width: 100%;
+        font-size: 16px;
+        transition: background-color 0.3s;
+      }
+      button:hover {
+        background-color: #2980b9;
+      }
+      .results {
+        margin-top: 30px;
+        border-top: 1px solid #ddd;
+        padding-top: 20px;
+      }
+      .result-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 8px 0;
+        border-bottom: 1px dashed #eee;
+      }
+      .result-label {
+        font-weight: bold;
+        color: #2c3e50;
+      }
+      .result-value {
+        font-family: "Courier New", Courier, monospace;
+        color: #e74c3c;
+      }
+      .analytical-value {
+        color: #27ae60;
+      }
+      .error {
+        color: #c0392b;
+        margin-top: 15px;
+        font-weight: bold;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>Satellite Lifetime Monte Carlo Simulation</h1>
+
+      <label for="lambda_rate">Lambda Rate:</label>
+      <input
+        type="number"
+        id="lambda_rate"
+        value="0.4"
+        step="0.01"
+        min="0.001"
+      />
+
+      <label for="n_samples">Number of Samples (N):</label>
+      <input
+        type="number"
+        id="n_samples"
+        value="1000000"
+        step="1000"
+        min="1000"
+      />
+
+      <button onclick="runSimulation()">Run Simulation</button>
+
+      <div class="results" id="results">
+        <h2>Simulation Results</h2>
+        <p id="loading" style="display: none; color: #f39c12">
+          Running simulation...
+        </p>
+        <div id="error-message" class="error" style="display: none"></div>
+
+        <div class="result-row">
+          <span class="result-label">P(X > 5) - Analytical:</span>
+          <span class="result-value analytical-value" id="prob_a_analytical"
+            >N/A</span
+          >
+        </div>
+        <div class="result-row">
+          <span class="result-label">P(X > 5) - Simulated:</span>
+          <span class="result-value" id="prob_a_simulated">N/A</span>
+        </div>
+
+        <div class="result-row" style="margin-top: 15px">
+          <span class="result-label">P(3 < X < 6) - Analytical:</span>
+          <span class="result-value analytical-value" id="prob_b_analytical"
+            >N/A</span
+          >
+        </div>
+        <div class="result-row">
+          <span class="result-label">P(3 < X < 6) - Simulated:</span>
+          <span class="result-value" id="prob_b_simulated">N/A</span>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      const API_URL = "http://127.0.0.1:8000/simulate";
+
+      async function runSimulation() {
+        const lambdaRate = parseFloat(
+          document.getElementById("lambda_rate").value
+        );
+        const nSamples = parseInt(document.getElementById("n_samples").value);
+
+        document.getElementById("loading").style.display = "block";
+        document.getElementById("error-message").style.display = "none";
+
+        const payload = {
+          lambda_rate: lambdaRate,
+          n_samples: nSamples,
+        };
+
+        try {
+          const response = await fetch(API_URL, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify(payload),
+          });
+
+          const data = await response.json();
+
+          if (!response.ok) {
+            document.getElementById("error-message").innerText = `Error: ${
+              data.detail || "Failed to connect or server error"
+            }`;
+            document.getElementById("error-message").style.display = "block";
+            return;
+          }
+
+          // Update UI with results
+          const results = data.results;
+
+          document.getElementById("prob_a_analytical").innerText =
+            results["P(X > 5)_analytical"].toFixed(6);
+          document.getElementById("prob_a_simulated").innerText =
+            results["P(X > 5)_simulated"].toFixed(6);
+
+          document.getElementById("prob_b_analytical").innerText =
+            results["P(3 < X < 6)_analytical"].toFixed(6);
+          document.getElementById("prob_b_simulated").innerText =
+            results["P(3 < X < 6)_simulated"].toFixed(6);
+        } catch (error) {
+          document.getElementById(
+            "error-message"
+          ).innerText = `Network Error: ${error.message}. Ensure the FastAPI server is running.`;
+          document.getElementById("error-message").style.display = "block";
+        } finally {
+          document.getElementById("loading").style.display = "none";
+        }
+      }
+    </script>
+  </body>
+</html>
